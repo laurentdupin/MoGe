@@ -19,20 +19,24 @@ if(MSVC)
 endif()
 if(MOGE2_WITH_VULKAN)
   find_package(Vulkan REQUIRED COMPONENTS glslc)
+    inferbridge_prepare_vulkan_shaders(
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/shaders"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/shared_shaders.cmake"
+        INFERBRIDGE_MODEL_SHADER_DIR)
   set(MOGE2_GENERATED_DIR "${CMAKE_CURRENT_BINARY_DIR}/generated")
   file(MAKE_DIRECTORY "${MOGE2_GENERATED_DIR}")
   # Included shader bodies must invalidate cached SPIR-V as well.
   file(GLOB MOGE2_SHADER_SOURCES CONFIGURE_DEPENDS
-    "${CMAKE_CURRENT_SOURCE_DIR}/src/shaders/*.glsl")
+    "${INFERBRIDGE_MODEL_SHADER_DIR}/*.glsl")
   function(moge2_shader NAME)
-  set(SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/src/shaders/${NAME}.glsl")
+  set(SOURCE "${INFERBRIDGE_MODEL_SHADER_DIR}/${NAME}.glsl")
   set(SPIRV "${MOGE2_GENERATED_DIR}/${NAME}.spv")
   set(HEADER "${MOGE2_GENERATED_DIR}/${NAME}_spv.h")
   add_custom_command(OUTPUT "${SPIRV}"
     COMMAND Vulkan::glslc -fshader-stage=compute --target-env=vulkan1.3
-      --target-spv=spv1.6 -Werror "-I${CMAKE_CURRENT_SOURCE_DIR}/src/shaders"
+      --target-spv=spv1.6 -Werror "-I${INFERBRIDGE_MODEL_SHADER_DIR}"
       -o "${SPIRV}" "${SOURCE}"
-    DEPENDS "${SOURCE}" ${MOGE2_SHADER_SOURCES} VERBATIM)
+    DEPENDS "${SOURCE}" ${INFERBRIDGE_MODEL_SHADER_DEPENDENCIES} ${MOGE2_SHADER_SOURCES} VERBATIM)
   add_custom_command(OUTPUT "${HEADER}"
     COMMAND "${CMAKE_COMMAND}" "-DINPUT=${SPIRV}" "-DOUTPUT=${HEADER}"
       "-DVARIABLE=da3_${NAME}_spv"
