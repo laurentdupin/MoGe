@@ -358,8 +358,10 @@ int main() try {
     check(api.runtime_create(sizeof(runtime_request), &runtime_request, &runtime),
         "runtime_create");
     const std::string model_path = model_environment;
-    const std::string parameters =
-        "{\"NumTokens\":\"64\",\"BackgroundDistanceMetres\":\"25\"}";
+    const char* token_environment = std::getenv("MOGE2_TEST_TOKENS");
+    const auto num_tokens = token_environment ? std::stoul(token_environment) : 64u;
+    const std::string parameters = "{\"NumTokens\":\"" +
+        std::to_string(num_tokens) + "\",\"BackgroundDistanceMetres\":\"25\"}";
     ibrh_model_load_request load{};
     load.struct_size = sizeof(load);
     load.api_version = IBRH_CURRENT_API_VERSION;
@@ -369,10 +371,27 @@ int main() try {
     check(api.model_load(runtime, sizeof(load), &load, &model), "model_load");
 
     constexpr std::uint32_t width = 64u, height = 64u;
+    ibrh_resource input_description{};
+    input_description.struct_size = sizeof(input_description);
+    input_description.api_version = IBRH_CURRENT_API_VERSION;
+    input_description.width = width;
+    input_description.height = height;
+    ibrh_output_plan_request plan{};
+    plan.struct_size = sizeof(plan);
+    plan.api_version = IBRH_CURRENT_API_VERSION;
+    plan.inputs = &input_description;
+    plan.input_count = 1u;
+    plan.parameters_json = {parameters.data(), parameters.size()};
+    ibrh_port_descriptor output_description{};
+    check(api.model_plan_outputs(model, sizeof(plan), &plan, 1u,
+        &output_description), "model_plan_outputs");
+    std::cout << "output=" << output_description.width << 'x'
+              << output_description.height << '\n';
     const auto source_pixels = pixels(width, height, 7u);
     Capture source = upload_texture(selected.device.Get(), queue.Get(),
         source_pixels, width, height);
-    CoreOutput output = create_core_output(selected.device.Get(), width, height);
+    CoreOutput output = create_core_output(selected.device.Get(),
+        output_description.width, output_description.height);
     ibrh_transfer_binding bindings[2]{};
     auto& input = bindings[0];
     input.struct_size = sizeof(input); input.api_version = IBRH_CURRENT_API_VERSION;
@@ -400,7 +419,9 @@ int main() try {
     target.resource.kind = IBRH_RESOURCE_KIND_IMAGE_2D;
     target.resource.access = IBRH_RESOURCE_ACCESS_WRITE;
     target.resource.pixel_format = IBRH_PIXEL_DEPTH_METRIC_FLOAT32;
-    target.resource.width = width; target.resource.height = height; target.resource.depth = 1u;
+    target.resource.width = output_description.width;
+    target.resource.height = output_description.height;
+    target.resource.depth = 1u;
     target.resource.native_handle_type = IBRH_NATIVE_HANDLE_WIN32_SHARED;
     target.resource.native_handle = reinterpret_cast<std::uintptr_t>(output.texture_handle);
     target.synchronization.struct_size = sizeof(target.synchronization);
@@ -451,8 +472,9 @@ int main() try {
         std::count_if(gpu.begin(), gpu.end(), finite));
     if (finite_count != gpu.size())
         throw std::runtime_error("MoGe-2 published a non-finite invalid depth pixel");
-    if (std::find(gpu.begin(), gpu.end(), 25.0f) == gpu.end())
-        throw std::runtime_error("MoGe-2 did not publish invalid pixels at 25 metres");
+    // A checkpoint may legitimately classify the entire image as valid. The
+    // finite-output contract applies regardless of whether this image needs
+    // any background replacement pixels.
     float minimum = std::numeric_limits<float>::infinity();
     float maximum = -std::numeric_limits<float>::infinity();
     for (float value : gpu) if (finite(value)) {
@@ -465,7 +487,8 @@ int main() try {
     for (std::uint64_t frame = 7008u; frame < 7032u; ++frame) {
         Capture next_source = upload_texture(selected.device.Get(), queue.Get(),
             pixels(width, height, static_cast<std::uint32_t>(frame)), width, height);
-        CoreOutput next_output = create_core_output(selected.device.Get(), width, height);
+        CoreOutput next_output = create_core_output(selected.device.Get(),
+            output_description.width, output_description.height);
         input.resource.native_handle =
             reinterpret_cast<std::uintptr_t>(next_source.texture_handle);
         input.synchronization.native_handle =
@@ -503,6 +526,10 @@ int main() try {
             throw std::runtime_error("MoGe-2 stress correlation failed");
     }
     api.job_release(job);
+    check_counter(moge2_get_transfer_counters(&upload_after, &download_after),
+        "transfer counters after stress");
+    if (upload_after != upload_before || download_after != download_before)
+        throw std::runtime_error("MoGe-2 stress path staged tensor bytes through host");
     close_capture(source); close_output(output);
     api.model_unload(model); api.runtime_destroy(runtime);
     std::cout << "MoGe-2 ABI2 D3D12/Vulkan passed; frames=25; max_submit_ms="

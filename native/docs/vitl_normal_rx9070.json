@@ -1,0 +1,84 @@
+{
+  "variant": "vitl-normal",
+  "canonicalRepository": "Ruicheng/moge-2-vitl-normal",
+  "canonicalRevision": "cb0e8bbd6b1e243589717c78e750b1ba4c093acf",
+  "canonicalCheckpointSha256": "280741fd09bc3f403ccff9967784c2a391b52d2c0742ae3efdb21d9f90cc1a01",
+  "derivedArtifactSha256": "df914e7be4500ac945c2da791d7a4c1063acf88b97cd169fcecc7d6b90e27560",
+  "releaseDllSha256": "849b85113ad8a5e5ff6cdeadb2493070924078ee964054aafac637f53e706931",
+  "device": "AMD Radeon RX 9070",
+  "precision": "fp32",
+  "numericalParity": {
+    "variant": "vitl-normal",
+    "reference": "official MoGe-2 PyTorch FP32",
+    "numTokens": 64,
+    "input": [
+      128,
+      128
+    ],
+    "encoderInput": [
+      112,
+      112
+    ],
+    "samples": 16384,
+    "finiteMaskAgreement": 1.0,
+    "maximumRelativeError": 4.3315017137501854e-06,
+    "meanRelativeError": 5.439062533696415e-07
+  },
+  "abi2ExternalGpu": {
+    "stressFrames": 25,
+    "maximumSubmitReturnMs": 0.0095,
+    "tensorUploadByteDelta": 0,
+    "tensorDownloadByteDelta": 0,
+    "sourceFrameIds": "7007..7031",
+    "inputSize": [
+      64,
+      64
+    ],
+    "outputSize": [
+      128,
+      128
+    ],
+    "numTokens": 64,
+    "cleanReleaseAndShutdown": true
+  },
+  "status": "validated_windows_d3d12_vulkan",
+  "untestedPlatforms": [
+    "macos-metal",
+    "linux",
+    "android"
+  ],
+  "abi2DefaultTokensExternalGpu": {
+    "stressFrames": 25,
+    "maximumSubmitReturnMs": 0.1012,
+    "tensorUploadByteDelta": 0,
+    "tensorDownloadByteDelta": 0,
+    "sourceFrameIds": "7007..7031",
+    "inputSize": [
+      64,
+      64
+    ],
+    "outputSize": [
+      560,
+      560
+    ],
+    "numTokens": 1200,
+    "cleanReleaseAndShutdown": true
+  },
+  "defaultTokenNumericalParity": {
+    "reference": "official MoGe-2 PyTorch FP32",
+    "canonicalCheckpointSha256": "280741fd09bc3f403ccff9967784c2a391b52d2c0742ae3efdb21d9f90cc1a01",
+    "numTokens": 1200,
+    "input": [
+      128,
+      128
+    ],
+    "encoderInput": [
+      490,
+      490
+    ],
+    "samples": 16384,
+    "finiteMaskAgreement": 1.0,
+    "maximumRelativeError": 1.914972244776436e-06,
+    "meanRelativeError": 7.162208248701063e-07
+  }
+}

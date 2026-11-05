@@ -52,7 +52,8 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--checkpoint", type=Path, required=True)
     parser.add_argument("--variant", choices=(
-        "vits-normal", "metricanything-student-pointmap"), required=True)
+        "vits-normal", "vitb-normal", "vitl-normal",
+        "metricanything-student-pointmap"), required=True)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     canonical = sha256(args.checkpoint)
@@ -63,6 +64,8 @@ def main() -> None:
     config = checkpoint["model_config"]
     expected_backbone = {
         "vits-normal": "dinov2_vits14",
+        "vitb-normal": "dinov2_vitb14",
+        "vitl-normal": "dinov2_vitl14",
         "metricanything-student-pointmap": "dinov2_vitl14",
     }[args.variant]
     if config.get("encoder", {}).get("backbone") != expected_backbone or \
