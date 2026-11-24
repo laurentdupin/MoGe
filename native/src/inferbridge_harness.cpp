@@ -1,5 +1,8 @@
 #include "inferbridge/native_harness_queue_priority.h"
 #include <inferbridge/native_harness_json.h>
+#if defined(MOGE2_WITH_VULKAN) && defined(_WIN32)
+#include <inferbridge/native_harness_vulkan_luid.h>
+#endif
 #include "inferbridge_harness.h"
 
 #include "external_gpu.h"
@@ -251,18 +254,30 @@ ibrh_result IBRH_CALL runtime_create(std::size_t size,
     }
     if (runtime->adapter_luid) {
 #if defined(MOGE2_WITH_VULKAN) && defined(_WIN32)
-        bool found = false;
-        for (std::uint32_t index = 0; index < 32u; ++index) {
-            try {
-                const auto caps = moge2_native::probe_external_gpu(index);
-                if (caps.available && caps.adapter_luid == runtime->adapter_luid) {
-                    runtime->device_index = index;
-                    found = true;
-                    break;
-                }
-            } catch (...) { if (index == 0u) break; }
+        // Find the selected GPU by LUID without opening any device, then probe
+        // that device alone: an unusable device listed earlier (an integrated
+        // GPU, say) must not hide it. See native_harness_vulkan_luid.h.
+        namespace harness = inferbridge::native_harness;
+        const auto unsupported = [](const std::string& reason) {
+            return fail(nullptr, IBRH_ERROR_UNSUPPORTED_CAPABILITY,
+                std::string(kHarnessId) + " " + reason);
+        };
+        std::int32_t index = 0;
+        const auto lookup =
+            harness::vulkan_device_index_for_luid(runtime->adapter_luid, index);
+        if (lookup != harness::VulkanLuidLookup::Found)
+            return unsupported(harness::vulkan_luid_lookup_error(lookup));
+        try {
+            const auto caps =
+                moge2_native::probe_external_gpu(static_cast<std::uint32_t>(index));
+            if (!caps.available || caps.adapter_luid != runtime->adapter_luid)
+                return unsupported(harness::unusable_gpu_error(nullptr));
+        } catch (const std::exception& exception) {
+            return unsupported(harness::unusable_gpu_error(exception.what()));
+        } catch (...) {
+            return unsupported(harness::unusable_gpu_error(nullptr));
         }
-        if (!found) return IBRH_ERROR_UNSUPPORTED_CAPABILITY;
+        runtime->device_index = static_cast<std::uint32_t>(index);
 #elif !defined(MOGE2_WITH_METAL)
         return IBRH_ERROR_UNSUPPORTED_CAPABILITY;
 #endif
